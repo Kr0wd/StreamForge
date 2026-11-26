@@ -20,7 +20,7 @@ from common.config import Settings
 from common.db import apply_schema, connect
 from common.kafka import consumer, producer
 from common.schemas import Event, parse_event
-from ml.inference import Model
+from ml.inference import load_model
 
 INSERT_EVENT = ("INSERT INTO events (event_id, event_type, user_id, session_id, ts, page, props) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (event_id) DO NOTHING")
@@ -65,8 +65,9 @@ class Processor:
         self.cons = consumer(group, self.s)
         self.prod = producer(self.s)
         self.conn = self._connect()
-        # None => inference disabled (no trained model yet). Phase 5 replaces this with the registry.
-        self.model = Model.load(self.s.model_path)
+        # None => inference disabled (no approved registry model and no local model file).
+        # Loaded once at startup: a newly approved model needs a processor restart.
+        self.model = load_model(self.s)
 
     def _connect(self) -> psycopg.Connection:
         conn = connect(self.s, autocommit=True)

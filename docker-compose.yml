@@ -56,5 +56,25 @@ services:
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$t --partitions 3 --replication-factor 1
         done
 
+  # Tracking server + model registry. SQLite backend; artifacts are proxied over HTTP (--serve-artifacts),
+  # so clients need no shared filesystem. Server runs the full mlflow image; clients use mlflow-skinny.
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    profiles: [ml]
+    ports: ["5000:5000"]
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    volumes:
+      - mlflowdata:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 1g
+
 volumes:
   pgdata:
+  mlflowdata:

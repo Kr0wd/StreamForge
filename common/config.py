@@ -20,6 +20,7 @@ class Settings:
     topic_raw: str = field(default_factory=lambda: _env("TOPIC_RAW", "events.raw"))
     topic_dlq: str = field(default_factory=lambda: _env("TOPIC_DLQ", "events.dlq"))
     model_path: str = field(default_factory=lambda: _env("MODEL_PATH", "models/model.joblib"))
+    mlflow_uri: str = field(default_factory=lambda: _env("MLFLOW_TRACKING_URI", ""))  # "" = registry disabled
 
     @property
     def pg_dsn(self) -> str:

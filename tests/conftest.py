@@ -19,7 +19,7 @@ def env(tmp_path):
     """Settings pointing at a throwaway database, topics and model path; skips if services are down."""
     s0, tag = Settings(), uuid.uuid4().hex[:8]
     s = replace(s0, pg_db=f"sf_test_{tag}", topic_raw=f"test.raw.{tag}", topic_dlq=f"test.dlq.{tag}",
-                model_path=str(tmp_path / "model.joblib"))
+                model_path=str(tmp_path / "model.joblib"), mlflow_uri="")  # tests opt in to a registry
     admin = AdminClient({"bootstrap.servers": s.kafka_bootstrap})
     try:
         pg = connect(s0, autocommit=True, connect_timeout=3)
