@@ -46,3 +46,13 @@ CREATE TABLE IF NOT EXISTS processing_counts (
     n     BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (topic, kind)
 );
+
+-- Phase 4: model registry (one row per trained model) + one prediction per session per model.
+CREATE TABLE IF NOT EXISTS models (
+    version       TEXT PRIMARY KEY,
+    trained_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    feature_names JSONB NOT NULL,
+    metrics       JSONB NOT NULL,
+    artifact_path TEXT  NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS predictions_session_model_uq ON predictions (session_id, model_version);

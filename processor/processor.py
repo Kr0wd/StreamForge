@@ -20,6 +20,7 @@ from common.config import Settings
 from common.db import apply_schema, connect
 from common.kafka import consumer, producer
 from common.schemas import Event, parse_event
+from ml.inference import Model
 
 INSERT_EVENT = ("INSERT INTO events (event_id, event_type, user_id, session_id, ts, page, props) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (event_id) DO NOTHING")
@@ -64,6 +65,8 @@ class Processor:
         self.cons = consumer(group, self.s)
         self.prod = producer(self.s)
         self.conn = self._connect()
+        # None => inference disabled (no trained model yet). Phase 5 replaces this with the registry.
+        self.model = Model.load(self.s.model_path)
 
     def _connect(self) -> psycopg.Connection:
         conn = connect(self.s, autocommit=True)
@@ -97,6 +100,8 @@ class Processor:
             stored = len(events) - dup
             if new_sessions:
                 self.conn.execute(UPSERT_SESSIONS, (list(new_sessions),))
+                if self.model:  # same transaction: an event and its session's prediction commit together
+                    self.model.predict_sessions(self.conn, new_sessions)
             for kind, n in (("stored", stored), ("duplicate", dup), ("rejected", n_rejected)):
                 if n:
                     self.conn.execute(ADD_COUNT, (self.s.topic_raw, kind, n))

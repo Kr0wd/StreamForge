@@ -1,15 +1,12 @@
 import json
 import time
 import uuid
-from dataclasses import replace
 from datetime import datetime, timezone
 
 import psycopg
 import pytest
 from confluent_kafka import TopicPartition
-from confluent_kafka.admin import AdminClient, NewTopic
 
-from common.config import Settings
 from common.db import connect
 from common.kafka import consumer
 from processor import processor as mod
@@ -53,25 +50,7 @@ def test_classify_missing_field_names_it():
     assert "session_id" in classify(json.dumps(d).encode())[1]
 
 
-# ---- integration: isolated database + topics per test ----------------------------------------
-@pytest.fixture
-def env():
-    s0, tag = Settings(), uuid.uuid4().hex[:8]
-    s = replace(s0, pg_db=f"sf_test_{tag}", topic_raw=f"test.raw.{tag}", topic_dlq=f"test.dlq.{tag}")
-    admin = AdminClient({"bootstrap.servers": s.kafka_bootstrap})
-    try:
-        pg = connect(s0, autocommit=True, connect_timeout=3)
-        for f in admin.create_topics([NewTopic(s.topic_raw, 3, 1), NewTopic(s.topic_dlq, 3, 1)]).values():
-            f.result(10)
-    except Exception as e:
-        pytest.skip(f"services unavailable: {e}")
-    pg.execute(f'CREATE DATABASE "{s.pg_db}"')
-    yield s
-    admin.delete_topics([s.topic_raw, s.topic_dlq])
-    pg.execute(f'DROP DATABASE "{s.pg_db}" WITH (FORCE)')
-    pg.close()
-
-
+# ---- integration (the `env` fixture in conftest.py gives an isolated database + topics) -------
 def read_all(s, topic):
     c = consumer("t-" + uuid.uuid4().hex, s)
     tps = [TopicPartition(topic, p, 0) for p in range(3)]
