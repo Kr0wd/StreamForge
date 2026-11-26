@@ -7,7 +7,7 @@ from common.schemas import parse_event
 
 
 def ev(**over):
-    d = {"event_id": str(uuid.uuid4()), "event_type": "click", "user_id": "u1",
+    d = {"event_id": str(uuid.uuid4()), "event_type": "product_view", "user_id": "u1",
          "session_id": "s1", "ts": "2026-01-01T00:00:00+00:00", "page": "/home"}
     d.update(over)
     return json.dumps(d)
@@ -15,7 +15,7 @@ def ev(**over):
 
 def test_valid():
     e = parse_event(ev())
-    assert e.event_type == "click" and e.props == {}
+    assert e.event_type == "product_view" and e.props == {}
 
 
 @pytest.mark.parametrize("over", [

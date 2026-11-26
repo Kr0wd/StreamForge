@@ -23,7 +23,7 @@ def test_schema_idempotent_and_dedup(conn):
     apply_schema(conn)  # second run must not fail
     eid = uuid.uuid4()
     sql = ("insert into events(event_id,event_type,user_id,session_id,ts,page) "
-           "values (%s,'click','u','s',now(),'/') on conflict do nothing")
+           "values (%s,'product_view','u','s',now(),'/') on conflict do nothing")
     assert conn.execute(sql, (eid,)).rowcount == 1
     assert conn.execute(sql, (eid,)).rowcount == 0  # duplicate ignored
     conn.rollback()

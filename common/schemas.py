@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-EventType = Literal["page_view", "click", "add_to_cart", "checkout", "purchase"]
+EventType = Literal["page_view", "product_view", "add_to_cart", "checkout", "purchase"]
 
 
 class Event(BaseModel):
