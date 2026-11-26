@@ -30,3 +30,19 @@ CREATE TABLE IF NOT EXISTS predictions (
     predicted_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS predictions_session_idx ON predictions (session_id);
+
+-- Phase 3: offsets and counters are committed in the same transaction as the events they cover,
+-- so a crash/restart can neither lose nor double-count messages.
+CREATE TABLE IF NOT EXISTS consumer_offsets (
+    topic       TEXT   NOT NULL,
+    partition   INT    NOT NULL,
+    next_offset BIGINT NOT NULL,
+    PRIMARY KEY (topic, partition)
+);
+
+CREATE TABLE IF NOT EXISTS processing_counts (
+    topic TEXT   NOT NULL,
+    kind  TEXT   NOT NULL CHECK (kind IN ('stored', 'duplicate', 'rejected')),
+    n     BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (topic, kind)
+);
