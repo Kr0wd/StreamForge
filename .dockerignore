@@ -5,3 +5,7 @@ models/
 __pycache__/
 .pytest_cache/
 .env
+dashboard/node_modules/
+dashboard/dist/
+airflow/
+tests/

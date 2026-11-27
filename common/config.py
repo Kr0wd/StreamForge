@@ -22,6 +22,23 @@ class Settings:
     model_path: str = field(default_factory=lambda: _env("MODEL_PATH", "models/model.joblib"))
     mlflow_uri: str = field(default_factory=lambda: _env("MLFLOW_TRACKING_URI", ""))  # "" = registry disabled
 
+    def problems(self) -> list[str]:
+        """Config errors worth refusing to start for (placeholder secrets, malformed endpoints)."""
+        out = []
+        if self.pg_password in ("", "change_me"):
+            out.append("POSTGRES_PASSWORD is empty or still the 'change_me' placeholder")
+        if not 0 < self.pg_port < 65536:
+            out.append(f"POSTGRES_PORT out of range: {self.pg_port}")
+        if ":" not in self.kafka_bootstrap:
+            out.append(f"KAFKA_BOOTSTRAP must be host:port, got {self.kafka_bootstrap!r}")
+        if self.mlflow_uri and not self.mlflow_uri.startswith(("http://", "https://", "file:")):
+            out.append(f"MLFLOW_TRACKING_URI must be http(s):// or file:, got {self.mlflow_uri!r}")
+        return out
+
+    def validate(self) -> None:
+        if (p := self.problems()):
+            raise RuntimeError("invalid configuration: " + "; ".join(p))
+
     @property
     def pg_dsn(self) -> str:
         return (f"host={self.pg_host} port={self.pg_port} dbname={self.pg_db} "

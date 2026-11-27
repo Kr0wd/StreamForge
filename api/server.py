@@ -2,17 +2,21 @@
 analytics.queries (Parquet snapshot), monitoring.drift (Evidently), Postgres (processing counts, model metrics).
 Serves the built dashboard (dashboard/dist) when present. Stdlib only; one thread per request.
 
-Usage (repo root): python -m api [--port 8000] [--dir data/parquet]
-Endpoints: /api/summary /api/funnel /api/hourly /api/segments /api/model /api/drift
+Usage (repo root): python -m api [--host 127.0.0.1] [--port 8000] [--dir data/parquet]
+Binds 127.0.0.1 by default (use --host 0.0.0.0 only behind a trusted network/port mapping); read-only, GET only.
+Endpoints: /health /api/summary /api/funnel /api/hourly /api/segments /api/model /api/drift
 Query: start, end (ISO, UTC) for funnel/hourly/segments; current_sessions, threshold for drift.
 """
 import argparse
 import json
 import mimetypes
+import sys
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+import psycopg
 
 from analytics.queries import DIMENSIONS, Analytics
 from common.config import Settings, load_dotenv
@@ -88,8 +92,11 @@ def handle(path: str, query: dict, s: Settings, data_dir) -> tuple[int, object]:
         return e.status, {"error": str(e)}
     except FileNotFoundError:
         return 503, {"error": "No analytics snapshot yet. Run `python -m analytics export`."}
-    except Exception as e:  # DB down etc.: report it, keep serving the other panels
-        return 500, {"error": f"{type(e).__name__}: {e}"}
+    except psycopg.OperationalError:
+        return 503, {"error": "Database unavailable."}
+    except Exception as e:  # keep serving the other panels; details go to the log, not to the client
+        print(f"api error on {path}: {type(e).__name__}: {e}", file=sys.stderr)
+        return 500, {"error": "Internal error."}
 
 
 def make_handler(s: Settings, data_dir):
@@ -98,11 +105,19 @@ def make_handler(s: Settings, data_dir):
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")
+            if ctype == "application/json":
+                self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
             u = urlparse(self.path)
+            if u.path == "/health":  # liveness only: no DB, no data
+                return self._send(200, b'{"status": "ok"}')
             if u.path.startswith("/api/"):
                 status, data = handle(u.path, parse_qs(u.query), s, data_dir)
                 return self._send(status, json.dumps(data, default=str).encode())
@@ -121,12 +136,15 @@ def make_handler(s: Settings, data_dir):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="StreamForge dashboard API")
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--dir", default="data/parquet")
     a = ap.parse_args()
     load_dotenv()
-    print(f"http://localhost:{a.port}")
-    ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Settings(), a.dir)).serve_forever()
+    s = Settings()
+    s.validate()
+    print(f"http://{a.host}:{a.port}", flush=True)
+    ThreadingHTTPServer((a.host, a.port), make_handler(s, a.dir)).serve_forever()
     return 0
 
 
