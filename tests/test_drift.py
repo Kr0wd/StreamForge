@@ -1,12 +1,10 @@
 import json
-from collections import Counter
 from datetime import datetime, timedelta
 
 import duckdb
-import pytest
 
 from analytics.export import COLUMNS, sql_path
-from monitoring.drift import bucket, check, main, psi
+from monitoring.drift import bucket, check, main
 
 T0 = datetime(2026, 1, 1)
 
@@ -26,13 +24,6 @@ def write_sessions(d, sessions):
 
 def reference(n=300):  # 50/50 mobile/desktop, US/GB, 2-event sessions
     return [("mobile" if i % 2 else "desktop", "US" if i % 4 < 2 else "GB", 2) for i in range(n)]
-
-
-def test_psi_known_values():
-    assert psi(Counter(a=5, b=5), Counter(a=50, b=50)) == pytest.approx(0.0)
-    # (.9-.5)ln(.9/.5) + (.1-.5)ln(.1/.5) = 0.87889
-    assert psi(Counter(a=50, b=50), Counter(a=90, b=10)) == pytest.approx(0.87889, abs=1e-4)
-    assert psi(Counter(a=1), Counter(b=1)) > 5  # category appears/disappears: finite thanks to the eps floor
 
 
 def test_bucket():
@@ -68,3 +59,13 @@ def test_insufficient_or_empty_data_is_reported_not_an_error(tmp_path, capsys):
     write_sessions(empty, [])
     assert main(["--dir", str(empty)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "insufficient_data"
+
+
+def test_missing_values_are_handled(tmp_path):
+    con = duckdb.connect()
+    write_sessions(tmp_path, reference(400))
+    con.execute(f"CREATE TABLE e AS SELECT * FROM '{sql_path(tmp_path / 'events.parquet')}'")
+    con.execute("UPDATE e SET device = NULL, country = NULL WHERE session_id LIKE 's03%'")  # latest sessions
+    con.execute(f"COPY e TO '{sql_path(tmp_path / 'events.parquet')}' (FORMAT parquet)")
+    r = check(tmp_path, current_sessions=100)
+    assert r["status"] == "drift" and r["psi"]["device"] > 0.25  # "unknown" is a new category
