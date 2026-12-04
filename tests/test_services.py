@@ -18,6 +18,7 @@ def conn():
     c.close()
 
 
+@pytest.mark.integration
 def test_schema_idempotent_and_dedup(conn):
     apply_schema(conn)
     apply_schema(conn)  # second run must not fail
@@ -29,6 +30,7 @@ def test_schema_idempotent_and_dedup(conn):
     conn.rollback()
 
 
+@pytest.mark.integration
 def test_kafka_topics():
     s = Settings()
     try:

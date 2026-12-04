@@ -32,3 +32,9 @@ def env(tmp_path):
     admin.delete_topics([s.topic_raw, s.topic_dlq])
     pg.execute(f'DROP DATABASE "{s.pg_db}" WITH (FORCE)')
     pg.close()
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:  # every test that needs the live services takes the `env` fixture
+        if "env" in item.fixturenames:
+            item.add_marker(pytest.mark.integration)

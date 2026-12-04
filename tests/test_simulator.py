@@ -89,6 +89,7 @@ def test_drift_shifts_distributions():
     assert drift[3] > base[3] * 1.3   # higher prices
 
 
+@pytest.mark.integration
 def test_publish_and_consume_roundtrip():
     s0 = Settings()
     topic = f"test.raw.{uuid.uuid4().hex[:8]}"  # isolated topic: never pollutes events.raw
