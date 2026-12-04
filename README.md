@@ -41,7 +41,8 @@ docker compose --profile core --profile ml --profile orchestration --profile app
 
 `.env` holds `localhost` hosts for host-side CLIs; the containers get service names from `docker-compose.yml`.
 Open the dashboard at <http://localhost:8000>, Airflow at <http://localhost:8080> (user `admin`), MLflow at
-<http://localhost:5000>. The API port is published on loopback only.
+<http://localhost:5000>. Every published host port (Postgres, Kafka, MLflow, Airflow, API) is bound to `127.0.0.1`, so nothing
+is reachable from other machines by default; edit the `ports:` entries in `docker-compose.yml` to change that deliberately.
 
 ## Sample data and first run
 
@@ -59,12 +60,20 @@ The processor container consumes `events.raw` continuously. To (re)load a freshl
 ## Tests
 
 ```bash
-.venv/Scripts/python -m pytest -q          # needs core services up; service-backed tests skip otherwise
+make lint                                  # ruff, syntax/undefined-name rules only (what CI runs)
+.venv/Scripts/python -m pytest -q -m "not integration"  # OFFLINE: no Docker needed (what CI runs)
+.venv/Scripts/python -m pytest -q          # everything; needs `docker compose --profile core up -d`, service-backed tests skip otherwise
+.venv/Scripts/python -m pytest -q -m integration   # only the service-backed tests (marker `integration`)
 python -m scripts.smoke                    # end-to-end check of the RUNNING stack (see below)
 cd dashboard && npm ci && npm test         # frontend tests; `npm run build` also type-checks
 docker exec -w /opt/streamforge streamforge-airflow-scheduler-1 python -m pytest airflow/tests -q
 ```
 
+- **Verified 2026-12-04 (local, Windows, Docker not running):** `make lint` passes; `pytest -m "not integration"` = 53 passed, 12 deselected.
+  The earlier full run without services was 50 passed, 12 skipped (before the 3 startup-validation tests). The 12 `integration` tests
+  were NOT run against live services in this check. `.github/workflows/ci.yml` runs the offline pair; it has never run on GitHub (no remote).
+- Entry points (`processor`, `analytics export`, `ml.train`, `scripts.smoke`, the API) call `Settings.validate()` first and exit before
+  touching Kafka or Postgres on a placeholder password or malformed endpoint (`tests/test_startup_validation.py`). The simulator does not (it only needs Kafka).
 - `tests/test_e2e.py` runs simulator → Kafka → processor → Postgres → train/MLflow → Parquet → Evidently → HTTP API on a
   throwaway database, topics and registry, with seeded data.
 - `scripts/smoke.py` publishes a batch to the live stack and checks that the processor accounts for every message
