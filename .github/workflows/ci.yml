@@ -3,6 +3,7 @@ on: [push, pull_request]
 jobs:
   offline:
     runs-on: ubuntu-latest
+    env: {POSTGRES_USER: ci, POSTGRES_PASSWORD: ci-not-a-secret, POSTGRES_DB: ci}  # Settings needs these; .env is gitignored
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
