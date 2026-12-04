@@ -119,5 +119,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=None)
     load_dotenv()
     a = ap.parse_args()
-    for k, v in train(Settings(), a.test_frac, a.out).items():
+    s = Settings()
+    s.validate()
+    for k, v in train(s, a.test_frac, a.out).items():
         print(f"{k}: {v}")

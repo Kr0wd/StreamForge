@@ -34,6 +34,7 @@ def main() -> int:
     a = ap.parse_args()
     load_dotenv()
     s = Settings()
+    s.validate()
     fails: list[str] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:

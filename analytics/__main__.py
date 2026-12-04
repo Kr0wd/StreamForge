@@ -28,7 +28,9 @@ def main() -> int:
     a = ap.parse_args()
     load_dotenv()
     if a.cmd == "export":
-        print(export(Settings(), a.out))
+        s = Settings()
+        s.validate()
+        print(export(s, a.out))
         return 0
     an = Analytics(a.dir)
     show("funnel", an.funnel(a.start, a.end))

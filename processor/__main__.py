@@ -12,6 +12,7 @@ def main() -> int:
     args = a.parse_args()
     load_dotenv()
     s = Settings()
+    s.validate()  # fail fast, before any Kafka/Postgres connection
     p = Processor(s)
     print(f"inference: {p.model.version if p.model else 'disabled (no model at ' + s.model_path + ')'}")
     p.run(once=args.once, batch_size=args.batch_size)
