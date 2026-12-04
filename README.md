@@ -4,6 +4,29 @@ Real-time data engineering and ML platform: simulated website events flow throug
 conversion model tracked in MLflow, are exported to Parquet for DuckDB analytics, orchestrated by Airflow, monitored
 for drift with Evidently, and shown on a React dashboard.
 
+> **Problem:** a fault-tolerant, real-time ML feature and inference pipeline (`Kafka -> PostgreSQL -> MLflow`) where bad
+> events are isolated in a Dead-Letter Queue and misconfiguration is rejected at startup. New to the code? See the
+> [study guide](docs/STUDY_GUIDE.md).
+
+```mermaid
+flowchart LR
+    P[Producer / simulator] --> RAW[(Kafka events.raw)]
+    RAW --> PR["Processor<br/>startup validate()"]
+    PR -->|valid| ML[MLflow champion scoring]
+    ML --> PG[(PostgreSQL sink)]
+    PR -->|malformed| DLQ[(Kafka events.dlq)]
+```
+
+### Key AI Engineering Decisions
+
+| Decision | Why it matters |
+|---|---|
+| MLflow model registry (`champion` alias) | Processor loads whichever version training approved; retraining never needs a processor redeploy, and it falls back to a local model file. |
+| `events.dlq` isolation | A poison pill or schema-drifted event is parked with its reason instead of blocking the partition or being silently dropped. |
+| Fail-fast `Settings.validate()` | Placeholder secrets or malformed endpoints stop the process before it touches Kafka or Postgres. |
+| `127.0.0.1` loopback ports | Postgres, Kafka, MLflow, Airflow and the API are not reachable from other machines by default. |
+| `@pytest.mark.integration` | Service-backed tests are tagged, so the offline CI job runs `-m "not integration"` and stays fast and deterministic. |
+
 ![Dashboard (desktop)](docs/dashboard-desktop.png)
 
 ## Architecture
