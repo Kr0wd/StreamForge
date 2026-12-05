@@ -7,4 +7,4 @@ test:
 > $(PY) -m pytest -q
 > cd dashboard && npm test
 lint:
-> $(PY) -m ruff check . --select E9,F63,F7,F82
+> $(PY) -m ruff check . --select E9,F

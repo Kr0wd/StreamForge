@@ -1,0 +1,68 @@
+{
+  "training": {
+    "source": "simulator.Generator seed=7 base profile, 8000 valid events, no duplicates or malformed messages",
+    "events": 8000,
+    "sessions": 2588,
+    "modelled_sessions": 1334,
+    "features": 16,
+    "prediction_events": 3,
+    "test_fraction": 0.25,
+    "split": "temporal (earliest train, latest test)",
+    "n_train": 1000,
+    "n_test": 334,
+    "pos_rate_train": 0.136,
+    "pos_rate_test": 0.1287,
+    "model": {
+      "roc_auc": 0.6942,
+      "avg_precision": 0.3742,
+      "log_loss": 0.3429
+    },
+    "base_rate_baseline": {
+      "roc_auc": 0.5,
+      "avg_precision": 0.1287,
+      "log_loss": 0.3842
+    },
+    "beats_baseline_on_ap_and_log_loss": true,
+    "train_from": "2026-01-01T00:00:10.028172+00:00",
+    "train_to": "2026-01-01T03:20:35.899380+00:00",
+    "test_from": "2026-01-01T03:20:38.555133+00:00",
+    "test_to": "2026-01-01T04:25:33.802220+00:00"
+  },
+  "drift": {
+    "method": "Evidently ValueDrift, PSI, per categorical column (device, country, session_length)",
+    "threshold": 0.25,
+    "events_in_new_batch": 3000,
+    "window": "reference = all sessions except the latest 500; current = the latest 500 sessions",
+    "control_same_profile": {
+      "n_reference": 3079,
+      "n_current": 500,
+      "threshold": 0.25,
+      "status": "ok",
+      "psi": {
+        "device": 0.0051,
+        "country": 0.0147,
+        "session_length": 0.0056
+      }
+    },
+    "simulator_drift_profile": {
+      "n_reference": 3051,
+      "n_current": 500,
+      "threshold": 0.25,
+      "status": "drift",
+      "psi": {
+        "device": 0.4866,
+        "country": 0.0039,
+        "session_length": 0.0458
+      }
+    }
+  },
+  "reproducibility": "run twice in one process: identical metrics",
+  "environment": {
+    "python": "3.11.9",
+    "scikit_learn": "1.5.2",
+    "numpy": "2.4.6",
+    "duckdb": "1.1.3",
+    "evidently": "0.7.23"
+  },
+  "scope": "Offline: no Kafka, Postgres, MLflow or Airflow. Data is simulated. This is not the Docker pipeline; build_dataset is re-implemented over in-memory events with the same logic as ml.train.build_dataset."
+}
